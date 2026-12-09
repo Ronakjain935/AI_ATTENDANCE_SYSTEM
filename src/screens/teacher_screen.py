@@ -8,11 +8,11 @@ from src.ui.base_layout import style_page_background, style_base_layout
 from src.components.header import header_dashboard
 from src.components.subject_card import subject_card
 from src.database.db import (
-    check_teacher_exists, create_teacher, teacher_login, 
+    check_teacher_exists,
     get_teacher_subjects, get_attendance_for_teacher,
     delete_attendance_session, delete_all_attendance_for_teacher,
     get_enrolled_students_for_subject,
-    delete_subject, claim_subject, get_all_existing_subjects
+    delete_subject
 )
 from src.components.dialog_create_subject import create_subject_dialog
 from src.components.dialog_share_subject import share_subject_dialog
@@ -20,21 +20,39 @@ from src.components.dialog_add_photo import add_photos_dialog
 from src.components.dialog_attendance_results import attendance_result_dialog
 from src.components.dialog_voice_attendance import voice_attendance_dialog
 from src.database.config import supabase
+from src.utils.compat import st_image, tertiary_button_type
+from src.auth.guards import require_auth
+from src.auth.service import (
+    create_teacher_profile,
+    sign_in_with_email,
+    sign_out,
+    sign_up_with_email,
+)
+from src.utils.config import get_auth_redirect_url
 
 def teacher_screen():
     style_page_background()
     style_base_layout()
 
-    if "teacher_data" in st.session_state:
+    auth_user, teacher_profile = require_auth("teacher")
+    if auth_user and teacher_profile:
         teacher_dashboard()
-    elif 'teacher_login_type' not in st.session_state or st.session_state.teacher_login_type == "login":
-        teacher_screen_login()
-    elif st.session_state.teacher_login_type == "register":
+    elif auth_user:
+        teacher_complete_profile(auth_user)
+    elif st.session_state.get('teacher_login_type') == "register":
         teacher_screen_register()
+    else:
+        teacher_screen_login()
 
 
 def teacher_dashboard():
-    teacher_data = st.session_state.teacher_data
+    auth_user, teacher_data = require_auth("teacher")
+    if not auth_user:
+        teacher_screen_login()
+        return
+    if not teacher_data:
+        teacher_complete_profile(auth_user)
+        return
     teacher_id = teacher_data['teacher_id']
     teacher_name = teacher_data.get('name', 'Instructor')
     today_str = datetime.now().strftime("%A, %b %d, %Y")
@@ -45,9 +63,7 @@ def teacher_dashboard():
         header_dashboard(page_title="Classroom Control", user_name=teacher_name, role="Faculty")
     with top_c2:
         if st.button("Log Out", type='secondary', key='teacher_logout_btn', use_container_width=True):
-            st.session_state['is_logged_in'] = False
-            if 'teacher_data' in st.session_state:
-                del st.session_state.teacher_data
+            sign_out()
             st.rerun()
 
     # Pre-fetch stats
@@ -85,7 +101,7 @@ TODAY'S ATTENDANCE
 </div>
 </div>
 
-<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; text-align: center;">
+<div class="snap-kpi-grid-4">
 <div>
 <span style="font-size: 0.72rem; font-weight: 600; color: #667085; display: block; text-transform: uppercase;">Students Present</span>
 <strong style="font-size: 1.25rem; color: #218739; font-family: 'Plus Jakarta Sans', sans-serif;">{total_presents}</strong>
@@ -153,7 +169,10 @@ AI RECOGNITION CONSOLE
         st.session_state.attendance_images = []
 
     if not subjects:
-        st.info('No registered courses found. Create your first subject in "Manage Subjects" tab.')
+        st.info('No registered courses found. Create your first subject to start taking attendance.')
+        if st.button('➕ Create Your First Subject', type='primary', key='empty_take_att_create_sub'):
+            teacher_id = st.session_state.teacher_data['teacher_id']
+            create_subject_dialog(teacher_id)
         return
     
     subject_options = {f"{s['name']} ({s['subject_code']}) &bull; {s.get('total_students', 0)} Enrolled": s['subject_id'] for s in subjects}
@@ -183,7 +202,7 @@ CLASSROOM CAMERA AREA [{len(st.session_state.attendance_images)} PHOTOS LOADED]
             gallery_cols = st.columns(min(len(st.session_state.attendance_images), 3))
             for idx, img in enumerate(st.session_state.attendance_images[:3]):
                 with gallery_cols[idx]:
-                    st.image(img, use_container_width=True, caption=f"Photo #{idx+1}")
+                    st_image(img, use_container_width=True, caption=f"Photo #{idx+1}")
             if len(st.session_state.attendance_images) > 3:
                 st.caption(f"+ {len(st.session_state.attendance_images) - 3} additional photos queued")
         else:
@@ -310,7 +329,7 @@ def teacher_tab_manage_subjects(subjects):
                     if st.button(f"🔗 Share Code: {sub['subject_code']}", key=f"share_{sub['subject_code']}", type='secondary', use_container_width=True):
                         share_subject_dialog(sub['name'], sub['subject_code'])
                 with bcol2:
-                    if st.button("🗑️ Delete Subject", key=f"del_{sub['subject_id']}", type='tertiary', use_container_width=True):
+                    if st.button("🗑️ Delete Subject", key=f"del_{sub['subject_id']}", type=tertiary_button_type(), use_container_width=True):
                         delete_subject(sub['subject_id'])
                         st.toast(f"Deleted {sub['name']} successfully!")
                         time.sleep(0.5)
@@ -352,26 +371,6 @@ def teacher_tab_manage_subjects(subjects):
             st.write("")
     else:
         st.info("No courses registered under your account. Click 'Create Subject' above to get started.")
-
-    # Other existing subjects in system available to claim
-    all_subs = get_all_existing_subjects()
-    other_subs = [s for s in all_subs if s.get('teacher_id') != teacher_id]
-    if other_subs:
-        st.write("")
-        with st.expander(f"System Courses Available to Claim ({len(other_subs)})", expanded=False):
-            st.markdown("<p style='color: #667085; font-size: 0.88rem;'>Courses from previous setups. You can link them to your account with one click:</p>", unsafe_allow_html=True)
-            for oth in other_subs:
-                c_info, c_btn = st.columns([3, 1.2], vertical_alignment='center')
-                with c_info:
-                    owner = oth.get('teachers', {}).get('name', 'Another account') if oth.get('teachers') else 'Another account'
-                    st.markdown(f"**{oth['name']}** (`{oth['subject_code']}`) &bull; Section: {oth.get('section', 'N/A')} &bull; Owner: *{owner}* &bull; Enrolled: **{oth.get('total_students', 0)}**")
-                with c_btn:
-                    if st.button("Claim Subject", key=f"claim_other_{oth['subject_id']}", type="primary", use_container_width=True):
-                        claim_subject(oth['subject_code'], teacher_id)
-                        st.toast(f"Transferred '{oth['name']}' to your account!")
-                        time.sleep(0.5)
-                        st.rerun()
-                st.divider()
 
 
 def teacher_tab_attendance_records(records):
@@ -421,7 +420,7 @@ def teacher_tab_attendance_records(records):
     with col1:
         st.markdown(f"<p style='color: #40566F; font-weight: 600; margin: 0;'>Total Logged Sessions: <strong style='color: #172B4D;'>{len(sessions_map)}</strong></p>", unsafe_allow_html=True)
     with col2:
-        if st.button("Clear All History", type="tertiary", use_container_width=True):
+        if st.button("Clear All History", type=tertiary_button_type(), use_container_width=True):
             teacher_id = st.session_state.teacher_data['teacher_id']
             if st.session_state.get('confirm_clear_all'):
                 delete_all_attendance_for_teacher(teacher_id)
@@ -465,7 +464,7 @@ def teacher_tab_attendance_records(records):
             with c_del:
                 clean_ts_id = str(ts).replace("-", "_").replace(":", "_").replace(".", "_")
                 delete_key = f"del_sess_{clean_ts_id}_{sid}"
-                if st.button("Delete Session", key=delete_key, type="tertiary", use_container_width=True):
+                if st.button("Delete Session", key=delete_key, type=tertiary_button_type(), use_container_width=True):
                     delete_attendance_session(ts, sid)
                     st.toast("Deleted attendance session.")
                     time.sleep(0.5)
@@ -475,17 +474,39 @@ def teacher_tab_attendance_records(records):
             st.dataframe(df_sess, use_container_width=True, hide_index=True)
 
 
-def login_teacher(username, password):
-    if not username or not password:
-        return False
-    
-    teacher = teacher_login(username, password)
-    if teacher:
-        st.session_state.user_role = 'teacher'
-        st.session_state.teacher_data = teacher
-        st.session_state.is_logged_in = True
-        return True
-    return False
+def teacher_complete_profile(auth_user):
+    c1, c2 = st.columns([3, 1], vertical_alignment='center')
+    with c1:
+        header_dashboard(page_title="Complete Faculty Profile", user_name=getattr(auth_user, "email", None), role="Faculty")
+    with c2:
+        if st.button("Sign Out", type='secondary', key='teacher_onboard_signout', use_container_width=True):
+            sign_out()
+            st.rerun()
+
+    st.write("")
+    with st.container(border=True):
+        st.markdown(
+            "<h3 style='color:#172B4D; margin-top:0;'>Set Up Your Instructor Profile</h3>"
+            "<p style='color:#667085; font-size:0.88rem;'>Your Supabase Auth account is verified. Complete your faculty profile to access the Instructor Console.</p>",
+            unsafe_allow_html=True,
+        )
+        meta = getattr(auth_user, "user_metadata", None) or {}
+        username = st.text_input("Username", value=meta.get("username", ""), placeholder="e.g. ronakjain", key="teacher_onboard_username")
+        full_name = st.text_input("Full Name", value=meta.get("full_name", ""), placeholder="e.g. Ronak Jain", key="teacher_onboard_name")
+        if st.button("Save Faculty Profile", type="primary", use_container_width=True, key="teacher_onboard_submit"):
+            if not username.strip() or not full_name.strip():
+                st.warning("Username and Full Name are required.")
+            elif check_teacher_exists(username):
+                st.error("Username is already taken.")
+            else:
+                try:
+                    profile = create_teacher_profile(str(auth_user.id), username, full_name)
+                    st.session_state["user_role"] = "teacher"
+                    st.session_state["teacher_data"] = profile
+                    st.toast("Faculty profile ready!")
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Could not create faculty profile: {e}")
 
 
 def teacher_screen_login():
@@ -501,47 +522,70 @@ def teacher_screen_login():
     with st.container(border=True):
         login_header_html = """<div style="margin-bottom: 14px;">
 <div style="display: inline-block; background: #EEF4FF; color: #2F6FED; border: 1px solid #CFE0FC; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">
-Faculty Access
+Supabase Auth &bull; Faculty Access
 </div>
 <h2 style="font-size: 1.4rem; font-weight: 800; color: #172B4D; margin: 0 0 4px 0;">Teacher Sign In</h2>
-<p style="color: #667085; font-size: 0.88rem; margin: 0;">Access your courses, rosters, and take automated attendance.</p>
+<p style="color: #667085; font-size: 0.88rem; margin: 0;">Sign in with your Supabase Auth email and password to access protected classroom routes.</p>
 </div>"""
         st.markdown(login_header_html, unsafe_allow_html=True)
 
-        teacher_username = st.text_input("Username", placeholder='e.g. ronakjain')
-        teacher_pass = st.text_input("Password", type='password', placeholder="Enter password")
+        teacher_email = st.text_input("Email", placeholder='e.g. faculty@university.edu', key="teacher_login_email")
+        teacher_pass = st.text_input("Password", type='password', placeholder="Enter password", key="teacher_login_pass")
 
         st.write("")
         btnc1, btnc2 = st.columns(2)
 
         with btnc1:
-            if st.button('Sign In', use_container_width=True, type='primary'):
-                if login_teacher(teacher_username, teacher_pass):
-                    st.toast("Welcome back!", icon="👋")
-                    time.sleep(0.5)
-                    st.rerun()
+            if st.button('Sign In', use_container_width=True, type='primary', key="teacher_signin_btn"):
+                if not teacher_email.strip() or not teacher_pass:
+                    st.warning("Please enter both email and password.")
                 else:
-                    st.error("Invalid username or password.")
+                    try:
+                        sign_in_with_email(teacher_email, teacher_pass)
+                        st.toast("Welcome back!", icon="👋")
+                        time.sleep(0.3)
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Sign in failed: {e}")
 
         with btnc2:
-            if st.button('Register New Account', type="secondary", use_container_width=True):
+            if st.button('Register New Account', type="secondary", use_container_width=True, key="teacher_go_register_btn"):
                 st.session_state.teacher_login_type = 'register'
                 st.rerun()
 
 
-def register_teacher(teacher_username, teacher_name, teacher_pass, teacher_pass_confirm):
-    if not teacher_username or not teacher_name or not teacher_pass:
+def register_teacher(teacher_email, teacher_username, teacher_name, teacher_pass, teacher_pass_confirm):
+    if not teacher_email or not teacher_username or not teacher_name or not teacher_pass:
         return False, "All fields are required."
-    if check_teacher_exists(teacher_username):
-        return False, "Username is already taken."
+    if len(teacher_pass) < 6:
+        return False, "Password must be at least 6 characters."
     if teacher_pass != teacher_pass_confirm:
         return False, "Passwords do not match."
-    
+
     try:
-        create_teacher(teacher_username, teacher_pass, teacher_name)
-        return True, "Account created successfully! Please sign in."
-    except Exception:
-        return False, "Unexpected error creating account."
+        res = sign_up_with_email(
+            teacher_email,
+            teacher_pass,
+            metadata={
+                "signup_role": "teacher",
+                "username": teacher_username.strip().lower(),
+                "full_name": teacher_name.strip(),
+            },
+            email_redirect_to=get_auth_redirect_url("teacher"),
+        )
+        user = getattr(res, "user", None)
+        session = getattr(res, "session", None)
+        identities = getattr(user, "identities", None) if user else None
+        if user and session:
+            create_teacher_profile(str(user.id), teacher_username, teacher_name)
+            return True, "Account created and signed in!"
+        if user and identities is not None and len(identities) == 0:
+            return False, "This email is already registered. Please sign in with your existing password instead."
+        if user:
+            return True, "Account created! Check your email to confirm (or disable 'Confirm email' in Supabase Auth -> Providers -> Email for instant signup)."
+        return False, "Unable to create account."
+    except Exception as e:
+        return False, f"Registration failed: {e}"
 
 
 def teacher_screen_register():
@@ -557,33 +601,34 @@ def teacher_screen_register():
     with st.container(border=True):
         reg_html = """<div style="margin-bottom: 14px;">
 <div style="display: inline-block; background: #EAF6ED; color: #218739; border: 1px solid #BFE3C7; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">
-Account Setup
+Supabase Auth &bull; Account Setup
 </div>
 <h2 style="font-size: 1.4rem; font-weight: 800; color: #172B4D; margin: 0 0 4px 0;">Instructor Registration</h2>
-<p style="color: #667085; font-size: 0.88rem; margin: 0;">Create educator credentials to manage digital classroom attendance.</p>
+<p style="color: #667085; font-size: 0.88rem; margin: 0;">Create educator credentials backed by Supabase Auth.</p>
 </div>"""
         st.markdown(reg_html, unsafe_allow_html=True)
 
-        teacher_username = st.text_input("Username", placeholder='e.g. ronakjain')
-        teacher_name = st.text_input("Full Name", placeholder='e.g. Ronak Jain')
-        teacher_pass = st.text_input("Password", type='password', placeholder="Choose a password")
-        teacher_pass_confirm = st.text_input("Confirm Password", type='password', placeholder="Re-enter password")
+        teacher_email = st.text_input("Email", placeholder='e.g. faculty@university.edu', key="teacher_reg_email")
+        teacher_username = st.text_input("Username", placeholder='e.g. ronakjain', key="teacher_reg_username")
+        teacher_name = st.text_input("Full Name", placeholder='e.g. Ronak Jain', key="teacher_reg_name")
+        teacher_pass = st.text_input("Password", type='password', placeholder="Choose a password (min 6 chars)", key="teacher_reg_pass")
+        teacher_pass_confirm = st.text_input("Confirm Password", type='password', placeholder="Re-enter password", key="teacher_reg_pass_confirm")
 
         st.write("")
         btnc1, btnc2 = st.columns(2)
 
         with btnc1:
-            if st.button('Create Account', use_container_width=True, type='primary'):
-                success, message = register_teacher(teacher_username, teacher_name, teacher_pass, teacher_pass_confirm)
+            if st.button('Create Account', use_container_width=True, type='primary', key="teacher_create_acct_btn"):
+                success, message = register_teacher(teacher_email, teacher_username, teacher_name, teacher_pass, teacher_pass_confirm)
                 if success:
                     st.success(message)
-                    time.sleep(1)
+                    time.sleep(0.8)
                     st.session_state.teacher_login_type = "login"
                     st.rerun()
                 else:
                     st.error(message)
 
         with btnc2:
-            if st.button('Sign In Instead', type="secondary", use_container_width=True):
+            if st.button('Sign In Instead', type="secondary", use_container_width=True, key="teacher_go_login_btn"):
                 st.session_state.teacher_login_type = 'login'
                 st.rerun()

@@ -11,7 +11,7 @@ def show_attendance_result(df, logs):
     rate_color = "#218739" if attendance_rate >= 75 else ("#B7791F" if attendance_rate >= 60 else "#C53030")
 
     # Attendance Verification KPI Bar
-    stats_html = f"""<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px;">
+    stats_html = f"""<div class="snap-kpi-grid-4" style="margin-bottom: 14px;">
 <div style="background: #F7F6F2; border: 1px solid #D9DEE7; border-radius: 8px; padding: 8px 10px; text-align: center;">
 <span style="display: block; font-size: 0.68rem; font-weight: 700; color: #667085; text-transform: uppercase;">Total</span>
 <strong style="font-size: 1.2rem; color: #172B4D; font-weight: 800;">{total_count}</strong>

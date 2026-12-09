@@ -3,12 +3,31 @@ import os
 from src.components.header import header_home
 from src.ui.base_layout import style_base_layout, style_page_background
 from src.utils.assets import get_asset_path
+from src.utils.compat import st_image, tertiary_button_type
+from src.auth.service import sign_out
 
 def render_classroom_seating_panel():
     """
-    Renders the live classroom seating arrangement dynamically populated
-    from real student queries and Supabase attendance records.
+    Renders the classroom seating arrangement panel.
+    Protected by Supabase Auth + RLS: student records are only queried when signed in.
     """
+    if not st.session_state.get("is_logged_in"):
+        locked_html = """<div style="background: #FFFFFF; border: 1px solid #D9DEE7; border-radius: 10px; padding: 1.25rem; margin-bottom: 2rem; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);">
+<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #D9DEE7; padding-bottom: 8px; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
+<span style="font-size: 0.78rem; font-weight: 700; color: #172B4D; text-transform: uppercase; letter-spacing: 0.06em;">
+CLASSROOM SEATING ARRANGEMENT &bull; PROTECTED VIEW
+</span>
+<span style="font-size: 0.74rem; color: #2F6FED; font-weight: 700;">
+🔒 SUPABASE AUTH &amp; RLS ACTIVE
+</span>
+</div>
+<p style="color: #667085; font-size: 0.88rem; margin: 0;">
+Student rosters, biometric profiles, and live attendance records are protected behind Supabase Auth. Sign in through the <strong>Student Portal</strong> or <strong>Instructor Console</strong> below to access your authorized records.
+</p>
+</div>"""
+        st.markdown(locked_html, unsafe_allow_html=True)
+        return
+
     from src.database.db import get_all_students, supabase
 
     try:
@@ -81,7 +100,7 @@ def render_classroom_seating_panel():
         ).strip().lower()
     with col_q2:
         if search_query:
-            if st.button("Clear Query", type="tertiary", use_container_width=True):
+            if st.button("Clear Query", type=tertiary_button_type(), use_container_width=True):
                 st.session_state["home_student_query"] = ""
                 st.rerun()
 
@@ -111,7 +130,7 @@ def render_classroom_seating_panel():
     rows_html = []
     for r in range(0, grid_size, 5):
         row_cells = "".join(desks_html[r:r+5])
-        rows_html.append(f"""<div style="display: flex; justify-content: space-around; font-size: 0.82rem; font-weight: 600; margin-bottom: 8px;">{row_cells}</div>""")
+        rows_html.append(f"""<div class="snap-seating-row">{row_cells}</div>""")
 
     all_rows = "".join(rows_html)
 
@@ -169,6 +188,24 @@ def home_screen():
 
     header_home()
 
+    if st.session_state.get("is_logged_in"):
+        role = st.session_state.get("user_role")
+        email = st.session_state.get("auth_email", "Signed In")
+        a1, a2, a3 = st.columns([2.4, 1.1, 0.8], vertical_alignment="center")
+        with a1:
+            role_label = "Instructor" if role == "teacher" else ("Student" if role == "student" else "Authenticated")
+            st.info(f"Signed in as **{email}** ({role_label})")
+        with a2:
+            if role in ("teacher", "student"):
+                portal_label = "Open Instructor Console" if role == "teacher" else "Open Student Portal"
+                if st.button(portal_label, type="primary", use_container_width=True, key="home_resume_portal"):
+                    st.session_state["login_type"] = role
+                    st.rerun()
+        with a3:
+            if st.button("Sign Out", type="secondary", use_container_width=True, key="home_signout_btn"):
+                sign_out()
+                st.rerun()
+
     # Dynamic classroom seating arrangement panel driven by student queries
     render_classroom_seating_panel()
 
@@ -193,9 +230,9 @@ Student Portal
             col_m1, col_m2, col_m3 = st.columns([1, 1.4, 1])
             with col_m2:
                 if os.path.exists(student_img_path):
-                    st.image(student_img_path, use_container_width=True)
+                    st_image(student_img_path, use_container_width=True)
                 else:
-                    st.image("https://i.ibb.co/844D9Lrt/mascot-student.png", use_container_width=True)
+                    st_image("https://i.ibb.co/844D9Lrt/mascot-student.png", use_container_width=True)
 
             features_html = """<div style="background: #F7F6F2; border: 1px solid #D9DEE7; border-radius: 8px; padding: 12px 14px; margin: 14px 0 16px 0; font-size: 0.86rem; color: #1F2937;">
 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
@@ -232,9 +269,9 @@ Faculty Portal
             col_m1, col_m2, col_m3 = st.columns([1, 1.4, 1])
             with col_m2:
                 if os.path.exists(teacher_img_path):
-                    st.image(teacher_img_path, use_container_width=True)
+                    st_image(teacher_img_path, use_container_width=True)
                 else:
-                    st.image("https://i.ibb.co/CsmQQV6X/mascot-prof.png", use_container_width=True)
+                    st_image("https://i.ibb.co/CsmQQV6X/mascot-prof.png", use_container_width=True)
 
             features_html = """<div style="background: #F7F6F2; border: 1px solid #D9DEE7; border-radius: 8px; padding: 12px 14px; margin: 14px 0 16px 0; font-size: 0.86rem; color: #1F2937;">
 <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">

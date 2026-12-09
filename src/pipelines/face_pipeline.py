@@ -28,7 +28,7 @@ def get_face_embeddings(image_np):
     return encodings
 
 @st.cache_resource
-def get_trained_model():
+def _get_trained_model_for_scope(_scope: str):
     X = []
     y = []
 
@@ -60,6 +60,10 @@ def get_trained_model():
         clf = None
 
     return {'clf': clf, 'X': X, 'y': y}
+
+def get_trained_model():
+    scope = str(st.session_state.get("auth_user_id") or "anon")
+    return _get_trained_model_for_scope(scope)
 
 def train_classifier():
     st.cache_resource.clear()

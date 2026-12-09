@@ -1,6 +1,5 @@
 import streamlit as st
-import os
-from src.utils.assets import get_asset_path, get_asset_base64
+from src.utils.assets import get_asset_base64
 
 def header_home():
     """
@@ -28,7 +27,7 @@ def header_home():
     <div style="display: inline-block; font-size: 0.76rem; font-weight: 700; color: #2F6FED; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.5rem; background: #EFF6FF; border: 1px solid #DBEAFE; padding: 4px 14px; border-radius: 9999px;">
         INSTITUTIONAL ATTENDANCE PLATFORM
     </div>
-    <h1 style="font-size: 2.75rem; font-weight: 800; color: #172B4D; line-height: 1.15; margin: 0.35rem 0 0.65rem 0; text-align: center;">
+    <h1 style="font-size: clamp(1.85rem, 5vw, 2.75rem); font-weight: 800; color: #172B4D; line-height: 1.15; margin: 0.35rem 0 0.65rem 0; text-align: center;">
         Smart Classroom
     </h1>
     <p style="color: #667085; font-size: 1.06rem; margin: 0 auto 1.35rem auto; max-width: 620px; line-height: 1.55; font-weight: 400; text-align: center;">
@@ -52,25 +51,20 @@ def header_dashboard(page_title="Dashboard", user_name=None, role=None):
     Center/Left: Current page title
     Right: User profile + AI ONLINE status indicator
     """
-    logo_path = get_asset_path("logo.png")
-    
+    logo_b64 = get_asset_base64("logo.png")
+    logo_src = logo_b64 if logo_b64 else "https://i.ibb.co/YTYGn5qV/logo.png"
+
     col_brand, col_title, col_user = st.columns([1, 1.2, 1.3], vertical_alignment="center")
-    
+
     with col_brand:
-        b_icon, b_text = st.columns([0.3, 2], vertical_alignment="center")
-        with b_icon:
-            if os.path.exists(logo_path):
-                st.image(logo_path, width=32)
-            else:
-                st.image("https://i.ibb.co/YTYGn5qV/logo.png", width=32)
-        with b_text:
-            brand_html = """<div style="line-height: 1.1;">
+        brand_html = f"""<div style="display: flex; align-items: center; gap: 8px; line-height: 1.1;">
+<img src="{logo_src}" width="32" height="32" style="border-radius: 6px; object-fit: contain;" />
 <span style="font-size: 1.15rem; font-weight: 800; color: #172B4D;">SNAPCLASS</span>
 </div>"""
-            st.markdown(brand_html, unsafe_allow_html=True)
+        st.markdown(brand_html, unsafe_allow_html=True)
 
     with col_title:
-        title_html = f"""<div style="font-size: 0.95rem; font-weight: 700; color: #40566F; border-left: 1.5px solid #D9DEE7; padding-left: 12px;">
+        title_html = f"""<div class="snap-header-title" style="font-size: 0.95rem; font-weight: 700; color: #40566F; border-left: 1.5px solid #D9DEE7; padding-left: 12px;">
 {page_title}
 </div>"""
         st.markdown(title_html, unsafe_allow_html=True)
@@ -78,7 +72,7 @@ def header_dashboard(page_title="Dashboard", user_name=None, role=None):
     with col_user:
         user_disp = user_name if user_name else "Account"
         role_tag = role.upper() if role else "USER"
-        user_html = f"""<div style="display: flex; align-items: center; justify-content: flex-end; gap: 10px;">
+        user_html = f"""<div class="snap-header-user" style="display: flex; align-items: center; justify-content: flex-end; gap: 10px;">
 <div style="text-align: right; line-height: 1.2;">
 <span style="font-size: 0.86rem; font-weight: 700; color: #172B4D;">{user_disp}</span>
 <span style="display: block; font-size: 0.68rem; font-weight: 700; color: #667085;">{role_tag} &bull; <span style="color: #218739;">● AI ONLINE</span></span>

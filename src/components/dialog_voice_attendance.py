@@ -3,6 +3,7 @@ from src.database.config import supabase
 import pandas as pd
 from src.components.dialog_attendance_results import show_attendance_result
 from datetime import datetime
+from src.utils.compat import audio_input_or_upload
 
 @st.dialog('Voice Attendance Verification')
 def voice_attendance_dialog(selected_subject_id):
@@ -13,7 +14,7 @@ Acoustic Speaker AI
 <p style="color: #667085; font-size: 0.88rem; margin: 0;">Record classroom roll-call audio. The speaker recognition engine identifies enrolled students by vocal embeddings.</p>
 </div>""", unsafe_allow_html=True)
 
-    audio_data = st.audio_input("Record classroom roll-call audio")
+    audio_data = audio_input_or_upload("Record classroom roll-call audio")
 
     if st.button('🎙️ Analyze Voice Audio', use_container_width=True, type='primary'):
         if not audio_data:

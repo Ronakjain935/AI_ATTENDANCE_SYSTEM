@@ -20,8 +20,8 @@ def style_background_dashboard():
 
 def style_base_layout():
     """
-    Injects the single, fixed Classic Modern Academic UI styling system.
-    Strictly NO light/dark mode switching. Maximum text readability.
+    Injects the single, fixed Classic Modern Academic UI styling system,
+    responsive across desktop, tablet, and mobile viewports.
     """
     css = """<style>
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
@@ -113,53 +113,76 @@ div[data-baseweb="select"] > div {
     min-height: 42px !important;
 }
 
-/* BUTTON SYSTEM: Strong Contrast & Touch Targets */
-.stButton > button {
+/* BUTTON SYSTEM: Consistent across st.button & st.download_button */
+.stButton > button,
+.stDownloadButton > button,
+.stFormSubmitButton > button {
     font-family: 'Plus Jakarta Sans', sans-serif !important;
     font-weight: 600 !important;
     border-radius: 8px !important;
-    padding: 10px 18px !important;
+    padding: 10px 16px !important;
     min-height: 42px !important;
     font-size: 0.90rem !important;
     letter-spacing: 0.01em !important;
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
+    gap: 6px !important;
+    white-space: nowrap !important;
+    word-break: normal !important;
+    overflow-wrap: normal !important;
     cursor: pointer !important;
     transition: all 0.12s ease !important;
 }
-.stButton > button:hover {
+.stButton > button p,
+.stDownloadButton > button p,
+.stFormSubmitButton > button p {
+    white-space: nowrap !important;
+    word-break: normal !important;
+    margin: 0 !important;
+}
+.stButton > button:hover,
+.stDownloadButton > button:hover,
+.stFormSubmitButton > button:hover {
     transform: translateY(-1px) !important;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08) !important;
 }
 
 /* Primary Button: Deep Navy */
 .stButton > button[kind="primary"],
-.stButton > button[data-testid="stBaseButton-primary"] {
+.stDownloadButton > button[kind="primary"],
+.stButton > button[data-testid="stBaseButton-primary"],
+.stDownloadButton > button[data-testid="stBaseButton-primary"] {
     background-color: #172B4D !important;
     color: #FFFFFF !important;
     border: 1px solid #0F1C33 !important;
 }
-.stButton > button[kind="primary"]:hover {
+.stButton > button[kind="primary"]:hover,
+.stDownloadButton > button[kind="primary"]:hover {
     background-color: #0F1C33 !important;
 }
-.stButton > button[kind="primary"] * {
+.stButton > button[kind="primary"] *,
+.stDownloadButton > button[kind="primary"] * {
     color: #FFFFFF !important;
     font-weight: 600 !important;
 }
 
 /* Secondary Button: White Card with Deep Navy Text & Soft Border */
 .stButton > button[kind="secondary"],
-.stButton > button[data-testid="stBaseButton-secondary"] {
+.stDownloadButton > button[kind="secondary"],
+.stButton > button[data-testid="stBaseButton-secondary"],
+.stDownloadButton > button[data-testid="stBaseButton-secondary"] {
     background-color: #FFFFFF !important;
     color: #172B4D !important;
     border: 1px solid #D9DEE7 !important;
 }
-.stButton > button[kind="secondary"]:hover {
+.stButton > button[kind="secondary"]:hover,
+.stDownloadButton > button[kind="secondary"]:hover {
     background-color: #F7F6F2 !important;
     border-color: #172B4D !important;
 }
-.stButton > button[kind="secondary"] * {
+.stButton > button[kind="secondary"] *,
+.stDownloadButton > button[kind="secondary"] * {
     color: #172B4D !important;
     font-weight: 600 !important;
 }
@@ -176,7 +199,7 @@ div[data-baseweb="select"] > div {
     color: #172B4D !important;
 }
 
-/* Dialogs & Modals: Pure White with Dark Text */
+/* Dialogs & Modals: Pure White with Dark Text and comfortable desktop width */
 div[data-baseweb="modal"] {
     background-color: rgba(23, 43, 77, 0.45) !important;
     backdrop-filter: blur(4px) !important;
@@ -188,7 +211,9 @@ div[role="dialog"],
     color: #1F2937 !important;
     border-radius: 12px !important;
     border: 1px solid #D9DEE7 !important;
-    padding: 1.6rem !important;
+    padding: 1.5rem !important;
+    max-width: 680px !important;
+    width: 92vw !important;
     box-shadow: 0 15px 30px rgba(0, 0, 0, 0.12) !important;
 }
 [data-testid="stDialogHeader"] h2,
@@ -199,11 +224,93 @@ div[data-baseweb="modal"] h2 {
     font-weight: 700 !important;
 }
 
+/* QR Code card alignment */
+.snap-qr-card {
+    background: #FFFFFF;
+    border: 1px solid #D9DEE7;
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+    margin-bottom: 10px;
+}
+.snap-qr-card img {
+    display: block;
+    margin: 0 auto;
+    max-width: 175px;
+    width: 100%;
+    height: auto;
+}
+
+/* Share action buttons (WhatsApp & Email) */
+a.snap-share-btn {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 10px !important;
+    padding: 11px 16px !important;
+    border-radius: 8px !important;
+    text-decoration: none !important;
+    font-family: 'Plus Jakarta Sans', sans-serif !important;
+    font-weight: 600 !important;
+    font-size: 0.90rem !important;
+    line-height: 1.2 !important;
+    min-height: 44px !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+    transition: transform 0.12s ease, filter 0.12s ease !important;
+}
+a.snap-share-btn:hover {
+    transform: translateY(-1px) !important;
+    filter: brightness(0.95) !important;
+    text-decoration: none !important;
+}
+a.snap-share-btn span {
+    color: #FFFFFF !important;
+    white-space: nowrap !important;
+}
+a.snap-share-btn img {
+    width: 20px !important;
+    height: 20px !important;
+    flex-shrink: 0 !important;
+    display: block !important;
+}
+a.snap-share-wa {
+    background-color: #25D366 !important;
+    border: 1px solid #1DA851 !important;
+}
+a.snap-share-email {
+    background-color: #2F6FED !important;
+    border: 1px solid #2258C7 !important;
+}
+
+/* Responsive KPI Grids & Seating Rows */
+.snap-kpi-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    text-align: center;
+}
+.snap-kpi-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    text-align: center;
+}
+.snap-seating-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-around;
+    gap: 8px 12px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
 /* DataFrames & Tables */
 [data-testid="stDataFrame"] {
     background-color: #FFFFFF !important;
     border: 1px solid #D9DEE7 !important;
     border-radius: 8px !important;
+    overflow-x: auto !important;
 }
 
 /* Expanders */
@@ -232,29 +339,59 @@ div[data-baseweb="modal"] h2 {
     border-radius: 8px !important;
 }
 
-/* Responsive Media Queries */
+/* Tablet & Mobile Responsive Breakpoints */
 @media (max-width: 768px) {
     .block-container {
         padding-top: 0.85rem !important;
-        padding-left: 0.85rem !important;
-        padding-right: 0.85rem !important;
+        padding-bottom: 2rem !important;
+        padding-left: 0.9rem !important;
+        padding-right: 0.9rem !important;
     }
-    .stButton > button {
+    [data-testid="stVerticalBlockBorderWrapper"] {
+        padding: 1rem !important;
+    }
+    .stButton > button,
+    .stDownloadButton > button,
+    .stFormSubmitButton > button {
         min-height: 44px !important;
     }
 }
 
-@media (max-width: 480px) {
-    .block-container {
-        padding-left: 0.5rem !important;
-        padding-right: 0.5rem !important;
+@media (max-width: 640px) {
+    [data-testid="stHorizontalBlock"] {
+        flex-wrap: wrap !important;
+        gap: 0.65rem !important;
     }
-    .stButton > button {
+    [data-testid="column"],
+    [data-testid="stColumn"] {
+        min-width: 100% !important;
+        flex: 1 1 100% !important;
         width: 100% !important;
     }
-    [data-testid="column"] {
-        min-width: 100% !important;
-        margin-bottom: 0.5rem !important;
+    .snap-kpi-grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    .snap-kpi-grid-3 {
+        grid-template-columns: 1fr !important;
+    }
+    div[data-baseweb="modal"] > div,
+    div[role="dialog"],
+    [data-testid="stModal"] > div {
+        width: 95vw !important;
+        max-width: 95vw !important;
+        padding: 1.05rem !important;
+        margin: 0.5rem auto !important;
+    }
+    .snap-header-title {
+        border-left: none !important;
+        padding-left: 0 !important;
+    }
+    .snap-header-user {
+        justify-content: flex-start !important;
+        text-align: left !important;
+    }
+    .snap-header-user > div {
+        text-align: left !important;
     }
 }
 </style>"""

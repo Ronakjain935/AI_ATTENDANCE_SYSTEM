@@ -27,5 +27,28 @@ def get_app_domain() -> str:
     url = get_app_live_url()
     return url.replace("https://", "").replace("http://", "").split("/")[0]
 
+def get_auth_redirect_url(portal: str | None = None) -> str:
+    """
+    Return the current app URL for Supabase Auth email redirects.
+    Uses the active request Host header when available so local runs redirect to localhost.
+    """
+    base_url = None
+    try:
+        headers = getattr(st.context, "headers", None)
+        host = headers.get("Host") if headers else None
+        if host:
+            scheme = "http" if host.startswith(("localhost", "127.0.0.1")) else "https"
+            base_url = f"{scheme}://{host}".rstrip("/")
+    except Exception:
+        base_url = None
+
+    if not base_url:
+        base_url = get_app_live_url()
+
+    if portal in ("teacher", "student"):
+        return f"{base_url}/?portal={portal}"
+    return base_url
+
+
 APP_LIVE_URL = get_app_live_url()
 APP_DOMAIN = get_app_domain()

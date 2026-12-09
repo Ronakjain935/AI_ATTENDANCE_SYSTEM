@@ -32,17 +32,19 @@ def create_subject_dialog(teacher_id):
                     pass
 
                 if existing and existing.data:
-                    try:
-                        supabase.table('subjects').update({
-                            'name': name,
-                            'section': section,
-                            'teacher_id': teacher_id
-                        }).eq('subject_code', code).execute()
-                        st.success(f"Existing course '{code}' updated and linked to your account.")
-                        time.sleep(0.8)
-                        st.rerun()
-                    except Exception as e:
-                        st.error(f"Error linking course: {str(e)}")
+                    if existing.data[0].get('teacher_id') == teacher_id:
+                        try:
+                            supabase.table('subjects').update({
+                                'name': name,
+                                'section': section,
+                            }).eq('subject_code', code).eq('teacher_id', teacher_id).execute()
+                            st.success(f"Your existing course '{code}' was updated.")
+                            time.sleep(0.8)
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"Error updating course: {str(e)}")
+                    else:
+                        st.error(f"Course code '{code}' already exists under another instructor.")
                 else:
                     try:
                         create_subject(code, name, section, teacher_id)
@@ -52,17 +54,7 @@ def create_subject_dialog(teacher_id):
                     except Exception as e:
                         err_str = str(e)
                         if "23505" in err_str or "unique constraint" in err_str:
-                            try:
-                                supabase.table('subjects').update({
-                                    'name': name,
-                                    'section': section,
-                                    'teacher_id': teacher_id
-                                }).eq('subject_code', code).execute()
-                                st.success(f"Course '{code}' linked to your account.")
-                                time.sleep(0.8)
-                                st.rerun()
-                            except Exception:
-                                st.error(f"Course code '{code}' already exists.")
+                            st.error(f"Course code '{code}' already exists.")
                         else:
                             st.error(f"Error: {err_str}")
             else:
