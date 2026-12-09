@@ -1,9 +1,11 @@
+from urllib.parse import urlparse
 import streamlit as st
 from supabase import Client, ClientOptions, create_client
 from supabase_auth._sync.storage import SyncSupportedStorage
 
 _AUTH_STORAGE_PREFIX = "_sb_auth:"
 _CLIENT_STATE_KEY = "_supabase_client"
+_CLIENT_CREDS_KEY = "_supabase_creds"
 
 
 class _StreamlitSessionStorage(SyncSupportedStorage):
@@ -21,8 +23,14 @@ class _StreamlitSessionStorage(SyncSupportedStorage):
 
 def _load_credentials() -> tuple[str, str]:
     try:
-        url = str(st.secrets["SUPABASE_URL"]).strip()
-        key = str(st.secrets["SUPABASE_KEY"]).strip()
+        url = str(
+            st.secrets.get("SUPABASE_URL") or st.secrets["NEXT_PUBLIC_SUPABASE_URL"]
+        ).strip()
+        key = str(
+            st.secrets.get("SUPABASE_KEY")
+            or st.secrets.get("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")
+            or st.secrets["SUPABASE_KEY"]
+        ).strip()
         return url, key
     except KeyError as e:
         st.error(
@@ -37,10 +45,22 @@ def _load_credentials() -> tuple[str, str]:
         st.stop()
 
 
+def get_supabase_host() -> str:
+    """Return the configured Supabase hostname for diagnostics."""
+    try:
+        url, _ = _load_credentials()
+        return urlparse(url).hostname or url
+    except Exception:
+        return "unknown"
+
+
 def get_supabase_client() -> Client:
     """Return an isolated Supabase client scoped to the current Streamlit session."""
-    if _CLIENT_STATE_KEY not in st.session_state:
-        url, key = _load_credentials()
+    url, key = _load_credentials()
+    if (
+        _CLIENT_STATE_KEY not in st.session_state
+        or st.session_state.get(_CLIENT_CREDS_KEY) != (url, key)
+    ):
         try:
             options = ClientOptions(
                 storage=_StreamlitSessionStorage(),
@@ -48,6 +68,7 @@ def get_supabase_client() -> Client:
                 persist_session=True,
             )
             st.session_state[_CLIENT_STATE_KEY] = create_client(url, key, options=options)
+            st.session_state[_CLIENT_CREDS_KEY] = (url, key)
         except Exception as e:
             st.error(f"❌ **Supabase Connection Error:** {e}")
             st.stop()
@@ -57,6 +78,7 @@ def get_supabase_client() -> Client:
 def reset_supabase_client() -> None:
     """Clear the cached per-session Supabase client and stored auth tokens."""
     st.session_state.pop(_CLIENT_STATE_KEY, None)
+    st.session_state.pop(_CLIENT_CREDS_KEY, None)
     for k in list(st.session_state.keys()):
         if isinstance(k, str) and k.startswith(_AUTH_STORAGE_PREFIX):
             st.session_state.pop(k, None)

@@ -8,6 +8,7 @@ from src.auth.service import sign_out
 from src.components.dialog_enroll import enroll_dialog
 from src.components.header import header_dashboard
 from src.components.subject_card import subject_card
+from src.database.config import get_supabase_host
 from src.database.db import (
     create_student,
     get_all_students,
@@ -349,4 +350,4 @@ Profile Enrollment
                             time.sleep(0.4)
                             st.rerun()
                     except Exception as e:
-                        st.error(f"Database error: {e}")
+                        st.error(f"Database error (host `{get_supabase_host()}`): {e}")
