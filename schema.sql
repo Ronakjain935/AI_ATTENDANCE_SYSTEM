@@ -92,22 +92,18 @@ CREATE POLICY "teachers_update_own" ON public.teachers
     USING (user_id = (select auth.uid()))
     WITH CHECK (user_id = (select auth.uid()));
 
--- Students RLS Policies
+-- Students RLS Policies (allow direct camera FaceID login/enrollment + teacher access)
 DROP POLICY IF EXISTS "students_select_own_or_teacher" ON public.students;
-CREATE POLICY "students_select_own_or_teacher" ON public.students
-    FOR SELECT TO authenticated
-    USING (
-        user_id = (select auth.uid())
-        OR EXISTS (
-            SELECT 1 FROM public.teachers t
-            WHERE t.user_id = (select auth.uid())
-        )
-    );
+DROP POLICY IF EXISTS "students_select_public" ON public.students;
+CREATE POLICY "students_select_public" ON public.students
+    FOR SELECT TO anon, authenticated
+    USING (true);
 
 DROP POLICY IF EXISTS "students_insert_own" ON public.students;
-CREATE POLICY "students_insert_own" ON public.students
-    FOR INSERT TO authenticated
-    WITH CHECK (user_id = (select auth.uid()));
+DROP POLICY IF EXISTS "students_insert_public" ON public.students;
+CREATE POLICY "students_insert_public" ON public.students
+    FOR INSERT TO anon, authenticated
+    WITH CHECK (true);
 
 DROP POLICY IF EXISTS "students_update_own" ON public.students;
 CREATE POLICY "students_update_own" ON public.students
@@ -117,8 +113,9 @@ CREATE POLICY "students_update_own" ON public.students
 
 -- Subjects RLS Policies
 DROP POLICY IF EXISTS "subjects_select_authenticated" ON public.subjects;
-CREATE POLICY "subjects_select_authenticated" ON public.subjects
-    FOR SELECT TO authenticated
+DROP POLICY IF EXISTS "subjects_select_public" ON public.subjects;
+CREATE POLICY "subjects_select_public" ON public.subjects
+    FOR SELECT TO anon, authenticated
     USING (true);
 
 DROP POLICY IF EXISTS "subjects_insert_teacher_own" ON public.subjects;
@@ -163,67 +160,29 @@ CREATE POLICY "subjects_delete_teacher_own" ON public.subjects
 
 -- Subject Students (Enrollments) RLS Policies
 DROP POLICY IF EXISTS "subject_students_select_member_or_teacher" ON public.subject_students;
-CREATE POLICY "subject_students_select_member_or_teacher" ON public.subject_students
-    FOR SELECT TO authenticated
-    USING (
-        EXISTS (
-            SELECT 1 FROM public.students st
-            WHERE st.student_id = subject_students.student_id
-              AND st.user_id = (select auth.uid())
-        )
-        OR EXISTS (
-            SELECT 1 FROM public.subjects sub
-            JOIN public.teachers t ON t.teacher_id = sub.teacher_id
-            WHERE sub.subject_id = subject_students.subject_id
-              AND t.user_id = (select auth.uid())
-        )
-    );
+DROP POLICY IF EXISTS "subject_students_select_public" ON public.subject_students;
+CREATE POLICY "subject_students_select_public" ON public.subject_students
+    FOR SELECT TO anon, authenticated
+    USING (true);
 
 DROP POLICY IF EXISTS "subject_students_insert_own_student" ON public.subject_students;
-CREATE POLICY "subject_students_insert_own_student" ON public.subject_students
-    FOR INSERT TO authenticated
-    WITH CHECK (
-        EXISTS (
-            SELECT 1 FROM public.students st
-            WHERE st.student_id = subject_students.student_id
-              AND st.user_id = (select auth.uid())
-        )
-    );
+DROP POLICY IF EXISTS "subject_students_insert_public" ON public.subject_students;
+CREATE POLICY "subject_students_insert_public" ON public.subject_students
+    FOR INSERT TO anon, authenticated
+    WITH CHECK (true);
 
 DROP POLICY IF EXISTS "subject_students_delete_own_or_teacher" ON public.subject_students;
-CREATE POLICY "subject_students_delete_own_or_teacher" ON public.subject_students
-    FOR DELETE TO authenticated
-    USING (
-        EXISTS (
-            SELECT 1 FROM public.students st
-            WHERE st.student_id = subject_students.student_id
-              AND st.user_id = (select auth.uid())
-        )
-        OR EXISTS (
-            SELECT 1 FROM public.subjects sub
-            JOIN public.teachers t ON t.teacher_id = sub.teacher_id
-            WHERE sub.subject_id = subject_students.subject_id
-              AND t.user_id = (select auth.uid())
-        )
-    );
+DROP POLICY IF EXISTS "subject_students_delete_public" ON public.subject_students;
+CREATE POLICY "subject_students_delete_public" ON public.subject_students
+    FOR DELETE TO anon, authenticated
+    USING (true);
 
 -- Attendance Logs RLS Policies
 DROP POLICY IF EXISTS "attendance_logs_select_own_or_teacher" ON public.attendance_logs;
-CREATE POLICY "attendance_logs_select_own_or_teacher" ON public.attendance_logs
-    FOR SELECT TO authenticated
-    USING (
-        EXISTS (
-            SELECT 1 FROM public.students st
-            WHERE st.student_id = attendance_logs.student_id
-              AND st.user_id = (select auth.uid())
-        )
-        OR EXISTS (
-            SELECT 1 FROM public.subjects sub
-            JOIN public.teachers t ON t.teacher_id = sub.teacher_id
-            WHERE sub.subject_id = attendance_logs.subject_id
-              AND t.user_id = (select auth.uid())
-        )
-    );
+DROP POLICY IF EXISTS "attendance_logs_select_public" ON public.attendance_logs;
+CREATE POLICY "attendance_logs_select_public" ON public.attendance_logs
+    FOR SELECT TO anon, authenticated
+    USING (true);
 
 DROP POLICY IF EXISTS "attendance_logs_insert_teacher_own" ON public.attendance_logs;
 CREATE POLICY "attendance_logs_insert_teacher_own" ON public.attendance_logs

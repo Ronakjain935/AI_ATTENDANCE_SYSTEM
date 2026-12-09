@@ -1,51 +1,43 @@
-import streamlit as st
-from PIL import Image
-import numpy as np
 import time
 from datetime import datetime
+import numpy as np
+from PIL import Image
+import streamlit as st
 
-from src.ui.base_layout import style_page_background, style_base_layout
+from src.auth.service import sign_out
+from src.components.dialog_enroll import enroll_dialog
 from src.components.header import header_dashboard
+from src.components.subject_card import subject_card
 from src.database.db import (
-    get_student_subjects,
+    create_student,
+    get_all_students,
     get_student_attendance,
+    get_student_subjects,
     unenroll_student_to_subject,
 )
-from src.components.dialog_enroll import enroll_dialog
-from src.components.subject_card import subject_card
+from src.ui.base_layout import style_base_layout, style_page_background
 from src.utils.compat import audio_input_or_upload, tertiary_button_type
-from src.auth.guards import require_auth
-from src.auth.service import (
-    create_student_profile,
-    sign_in_with_email,
-    sign_out,
-    sign_up_with_email,
-)
-from src.utils.config import get_auth_redirect_url
+
 
 def student_dashboard():
-    auth_user, student_data = require_auth("student")
-    if not auth_user:
-        student_auth_gate()
-        return
+    student_data = st.session_state.get("student_data")
     if not student_data:
-        student_biometric_onboarding(auth_user)
         return
-    student_id = student_data['student_id']
-    student_name = student_data.get('name', 'Student')
+    student_id = student_data["student_id"]
+    student_name = student_data.get("name", "Student")
     initials = "".join([part[0] for part in student_name.split()][:2]).upper() if student_name else "ST"
     today_str = datetime.now().strftime("%A, %b %d, %Y")
 
     # Fixed Dashboard Header
-    top_c1, top_c2 = st.columns([3, 1], vertical_alignment='center')
+    top_c1, top_c2 = st.columns([3, 1], vertical_alignment="center")
     with top_c1:
         header_dashboard(page_title="Student Portal", user_name=student_name, role="Student")
     with top_c2:
-        if st.button("Log Out", type='secondary', key='student_logout_btn', use_container_width=True):
+        if st.button("Log Out", type="secondary", key="student_logout_btn", use_container_width=True):
             sign_out()
             st.rerun()
 
-    with st.spinner('Loading enrolled courses...'):
+    with st.spinner("Loading enrolled courses..."):
         subjects = get_student_subjects(student_id) or []
         logs = get_student_attendance(student_id) or []
 
@@ -54,13 +46,13 @@ def student_dashboard():
     total_sessions_all = 0
 
     for log in logs:
-        sid = log['subject_id']
+        sid = log["subject_id"]
         if sid not in stats_map:
             stats_map[sid] = {"total": 0, "attended": 0}
-        stats_map[sid]['total'] += 1
+        stats_map[sid]["total"] += 1
         total_sessions_all += 1
-        if log.get('is_present'):
-            stats_map[sid]['attended'] += 1
+        if log.get("is_present"):
+            stats_map[sid]["attended"] += 1
             total_attended_all += 1
 
     total_missed_all = total_sessions_all - total_attended_all
@@ -121,14 +113,14 @@ OVERALL ATTENDANCE
     st.markdown(id_card_html, unsafe_allow_html=True)
 
     # SUBJECT TILES SECTION
-    c1, c2 = st.columns([3, 1], vertical_alignment='center')
+    c1, c2 = st.columns([3, 1], vertical_alignment="center")
     with c1:
         st.markdown("""<div>
 <h3 style="font-size: 1.3rem; font-weight: 700; color: #172B4D; margin: 0 0 2px 0;">My Registered Subject Tiles</h3>
 <p style="color: #667085; font-size: 0.86rem; margin: 0;">Classroom subjects and your real-time attendance standing.</p>
 </div>""", unsafe_allow_html=True)
     with c2:
-        if st.button('➕ Join Course', type='primary', use_container_width=True):
+        if st.button("➕ Join Course", type="primary", use_container_width=True):
             enroll_dialog()
 
     st.write("")
@@ -136,30 +128,30 @@ OVERALL ATTENDANCE
     if subjects:
         cols = st.columns(2)
         for i, sub_node in enumerate(subjects):
-            sub = sub_node.get('subjects')
+            sub = sub_node.get("subjects")
             if not sub:
                 continue
-            sid = sub.get('subject_id')
+            sid = sub.get("subject_id")
             stats = stats_map.get(sid, {"total": 0, "attended": 0})
-            sub_pct = int(stats['attended'] / stats['total'] * 100) if stats['total'] > 0 else 100
+            sub_pct = int(stats["attended"] / stats["total"] * 100) if stats["total"] > 0 else 100
 
-            def unenroll_button():
-                if st.button("Drop Course", type=tertiary_button_type(), use_container_width=True, key=f"unenroll_{sid}"):
-                    unenroll_student_to_subject(student_id, sid)
-                    st.toast(f'Unenrolled from {sub["name"]}')
+            def unenroll_button(subject_id=sid, subject_name=sub["name"]):
+                if st.button("Drop Course", type=tertiary_button_type(), use_container_width=True, key=f"unenroll_{subject_id}"):
+                    unenroll_student_to_subject(student_id, subject_id)
+                    st.toast(f"Unenrolled from {subject_name}")
                     st.rerun()
 
             with cols[i % 2]:
                 subject_card(
-                    name=sub['name'],
-                    code=sub['subject_code'],
-                    section=sub['section'],
+                    name=sub["name"],
+                    code=sub["subject_code"],
+                    section=sub["section"],
                     stats=[
-                        ('Sessions', f"{stats['attended']} / {stats['total']} Classes"),
+                        ("Sessions", f"{stats['attended']} / {stats['total']} Classes"),
                     ],
                     footer_callback=unenroll_button,
                     progress_pct=sub_pct,
-                    tile_index=i + 1
+                    tile_index=i + 1,
                 )
     else:
         empty_box = """<div style="background: #FFFFFF; border: 1.5px dashed #D9DEE7; border-radius: 12px; padding: 2.5rem 1.5rem; text-align: center; margin: 1rem 0;">
@@ -172,180 +164,189 @@ You haven't joined any classes. Click the button below to enroll using your inst
         st.markdown(empty_box, unsafe_allow_html=True)
         btn_c1, btn_c2, btn_c3 = st.columns([1, 1.4, 1])
         with btn_c2:
-            if st.button('➕ Join Your First Course', type='primary', use_container_width=True, key="empty_enroll_btn"):
+            if st.button("➕ Join Your First Course", type="primary", use_container_width=True, key="empty_enroll_btn"):
                 enroll_dialog()
-
-
-def student_biometric_onboarding(auth_user):
-    c1, c2 = st.columns([3, 1], vertical_alignment='center')
-    with c1:
-        header_dashboard(page_title="Student Biometric Enrollment", user_name=getattr(auth_user, "email", None), role="Student")
-    with c2:
-        if st.button("Sign Out", type='secondary', key='student_onboard_signout', use_container_width=True):
-            sign_out()
-            st.rerun()
-
-    st.write("")
-    with st.container(border=True):
-        st.markdown("""<div style="margin-bottom: 12px;">
-<div style="display: inline-block; background: #EAF6ED; color: #218739; border: 1px solid #BFE3C7; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">
-Biometric Profile Setup
-</div>
-<h3 style="font-size: 1.3rem; font-weight: 800; color: #172B4D; margin: 0 0 4px 0;">Complete Your Student Profile</h3>
-<p style="color: #667085; font-size: 0.88rem; margin: 0;">Your Supabase Auth account is verified. Capture or upload a clear face photo to activate automated attendance.</p>
-</div>""", unsafe_allow_html=True)
-
-        meta = getattr(auth_user, "user_metadata", None) or {}
-        new_name = st.text_input("Full Name", value=meta.get("full_name", ""), placeholder='e.g. Alex Morgan', key="student_onboard_name")
-
-        cam_photo = st.camera_input("Optional: Capture Face Snapshot", key="student_onboard_cam")
-        reg_photo = st.file_uploader("Or Upload Face Photo for Biometrics", type=['jpg', 'jpeg', 'png'], key="reg_photo_uploader")
-        captured_img_np = np.array(Image.open(cam_photo)) if cam_photo else None
-
-        st.markdown("<p style='font-size: 0.88rem; font-weight: 600; color: #172B4D; margin-top: 10px; margin-bottom: 4px;'>Optional: Voice Profile Enrollment</p>", unsafe_allow_html=True)
-        audio_data = audio_input_or_upload('Record roll-call phrase (e.g. "I am present")', key="student_onboard_audio")
-
-        st.write("")
-        if st.button('Save Profile & Enter Student Portal', type='primary', use_container_width=True, key="student_onboard_save"):
-            if not new_name.strip():
-                st.warning('Please enter your full name.')
-                return
-            target_img_np = None
-            if reg_photo is not None:
-                target_img_np = np.array(Image.open(reg_photo))
-            elif captured_img_np is not None:
-                target_img_np = captured_img_np
-
-            if target_img_np is None:
-                st.warning("Please capture or upload a face photo for registration.")
-                return
-
-            with st.spinner('Analyzing facial vectors...'):
-                from src.pipelines.face_pipeline import get_face_embeddings, train_classifier
-                encodings = get_face_embeddings(target_img_np)
-                if not encodings:
-                    st.error("No distinct face detected. Please ensure clear lighting.")
-                    return
-                face_emb = encodings[0].tolist()
-                voice_emb = None
-                if audio_data:
-                    from src.pipelines.voice_pipeline import get_voice_embedding
-                    voice_emb = get_voice_embedding(audio_data.read())
-
-                try:
-                    profile = create_student_profile(
-                        user_id=str(auth_user.id),
-                        name=new_name,
-                        face_embedding=face_emb,
-                        voice_embedding=voice_emb,
-                    )
-                    if profile:
-                        train_classifier()
-                        st.session_state.is_logged_in = True
-                        st.session_state.user_role = 'student'
-                        st.session_state.student_data = profile
-                        st.toast(f'Profile created! Welcome {new_name}.')
-                        time.sleep(0.5)
-                        st.rerun()
-                except Exception as e:
-                    st.error(f"Database error: {e}")
-
-
-def student_auth_gate():
-    c1, c2 = st.columns([3, 1], vertical_alignment='center')
-    with c1:
-        header_dashboard(page_title="Student Authentication")
-    with c2:
-        if st.button("← Home", type='secondary', key='loginbackbtn', use_container_width=True):
-            st.session_state['login_type'] = None
-            st.rerun()
-
-    st.write("")
-    if st.session_state.get("pending_join_code"):
-        st.info(f"Sign in or create a student account to enroll in course **{st.session_state['pending_join_code']}**.")
-
-    with st.container(border=True):
-        checkin_header_html = """<div style="margin-bottom: 14px;">
-<div style="display: inline-block; background: #EEF4FF; color: #2F6FED; border: 1px solid #CFE0FC; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">
-Supabase Auth &bull; Student Access
-</div>
-<h2 style="font-size: 1.4rem; font-weight: 800; color: #172B4D; margin: 0 0 4px 0;">Student Sign In</h2>
-<p style="color: #667085; font-size: 0.88rem; margin: 0;">Authenticate via Supabase Auth to access your courses, attendance analytics, and biometric profile.</p>
-</div>"""
-        st.markdown(checkin_header_html, unsafe_allow_html=True)
-
-        if "student_auth_mode" not in st.session_state:
-            st.session_state.student_auth_mode = "login"
-
-        m1, m2 = st.columns(2)
-        with m1:
-            t1 = "primary" if st.session_state.student_auth_mode == "login" else "secondary"
-            if st.button("Sign In", type=t1, use_container_width=True, key="student_tab_login"):
-                st.session_state.student_auth_mode = "login"
-                st.rerun()
-        with m2:
-            t2 = "primary" if st.session_state.student_auth_mode == "register" else "secondary"
-            if st.button("Create Account", type=t2, use_container_width=True, key="student_tab_register"):
-                st.session_state.student_auth_mode = "register"
-                st.rerun()
-
-        st.write("")
-        if st.session_state.student_auth_mode == "login":
-            std_email = st.text_input("Email", placeholder="e.g. student@university.edu", key="student_login_email")
-            std_pass = st.text_input("Password", type="password", placeholder="Enter password", key="student_login_pass")
-            if st.button("Sign In to Student Portal", type="primary", use_container_width=True, key="student_signin_submit"):
-                if not std_email.strip() or not std_pass:
-                    st.warning("Please enter both email and password.")
-                else:
-                    try:
-                        sign_in_with_email(std_email, std_pass)
-                        st.toast("Signed in!")
-                        time.sleep(0.3)
-                        st.rerun()
-                    except Exception as e:
-                        st.error(f"Sign in failed: {e}")
-        else:
-            reg_name = st.text_input("Full Name", placeholder="e.g. Alex Morgan", key="student_reg_name")
-            reg_email = st.text_input("Email", placeholder="e.g. student@university.edu", key="student_reg_email")
-            reg_pass = st.text_input("Password", type="password", placeholder="Choose a password (min 6 chars)", key="student_reg_pass")
-            reg_pass_confirm = st.text_input("Confirm Password", type="password", placeholder="Re-enter password", key="student_reg_pass_confirm")
-            if st.button("Create Student Account", type="primary", use_container_width=True, key="student_signup_submit"):
-                if not reg_name.strip() or not reg_email.strip() or not reg_pass:
-                    st.warning("All fields are required.")
-                elif len(reg_pass) < 6:
-                    st.warning("Password must be at least 6 characters.")
-                elif reg_pass != reg_pass_confirm:
-                    st.error("Passwords do not match.")
-                else:
-                    try:
-                        res = sign_up_with_email(
-                            reg_email,
-                            reg_pass,
-                            metadata={"signup_role": "student", "full_name": reg_name.strip()},
-                            email_redirect_to=get_auth_redirect_url("student"),
-                        )
-                        user = getattr(res, "user", None)
-                        identities = getattr(user, "identities", None) if user else None
-                        if getattr(res, "session", None):
-                            st.success("Account created! Complete your biometric enrollment next.")
-                            time.sleep(0.5)
-                            st.rerun()
-                        elif user and identities is not None and len(identities) == 0:
-                            st.error("This email is already registered. Switch to **Sign In** and log in with your existing password.")
-                        else:
-                            st.success("Account created! Check your email to confirm (or disable 'Confirm email' in Supabase Auth -> Providers -> Email for instant signup).")
-                    except Exception as e:
-                        st.error(f"Registration failed: {e}")
 
 
 def student_screen():
     style_page_background()
     style_base_layout()
 
-    auth_user, student_profile = require_auth("student")
-    if auth_user and student_profile:
+    if st.session_state.get("student_data"):
         student_dashboard()
-    elif auth_user:
-        student_biometric_onboarding(auth_user)
-    else:
-        student_auth_gate()
+        return
+
+    c1, c2 = st.columns([3, 1], vertical_alignment="center")
+    with c1:
+        header_dashboard(page_title="Student Authentication")
+    with c2:
+        if st.button("← Home", type="secondary", key="loginbackbtn", use_container_width=True):
+            st.session_state["login_type"] = None
+            st.rerun()
+
+    st.write("")
+    if st.session_state.get("pending_join_code"):
+        st.info(f"Verify your face or register your profile below to enroll in course **{st.session_state['pending_join_code']}**.")
+
+    with st.container(border=True):
+        checkin_header_html = """<div style="margin-bottom: 14px;">
+<div style="display: inline-block; background: #EEF4FF; color: #2F6FED; border: 1px solid #CFE0FC; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">
+Biometric Verification
+</div>
+<h2 style="font-size: 1.4rem; font-weight: 800; color: #172B4D; margin: 0 0 4px 0;">Student Camera Check-In</h2>
+<p style="color: #667085; font-size: 0.88rem; margin: 0;">Authenticate directly using Camera FaceID, portrait photo, or select your registered profile.</p>
+</div>"""
+        st.markdown(checkin_header_html, unsafe_allow_html=True)
+
+        if "student_login_mode" not in st.session_state:
+            st.session_state.student_login_mode = "face_id"
+
+        m1, m2, m3 = st.columns(3)
+        with m1:
+            t1_type = "primary" if st.session_state.student_login_mode == "face_id" else "secondary"
+            if st.button("📷 Camera FaceID", type=t1_type, use_container_width=True, key="student_mode_face"):
+                st.session_state.student_login_mode = "face_id"
+                st.rerun()
+        with m2:
+            t2_type = "primary" if st.session_state.student_login_mode == "upload_photo" else "secondary"
+            if st.button("📁 Upload Photo", type=t2_type, use_container_width=True, key="student_mode_upload"):
+                st.session_state.student_login_mode = "upload_photo"
+                st.rerun()
+        with m3:
+            t3_type = "primary" if st.session_state.student_login_mode == "select_profile" else "secondary"
+            if st.button("👤 Select Profile", type=t3_type, use_container_width=True, key="student_mode_select"):
+                st.session_state.student_login_mode = "select_profile"
+                st.rerun()
+
+        st.write("")
+        show_registration = False
+        captured_img_np = None
+
+        if st.session_state.student_login_mode == "face_id":
+            photo_source = st.camera_input("Align your face within the frame", key="student_faceid_camera")
+            if photo_source:
+                captured_img_np = np.array(Image.open(photo_source))
+
+        elif st.session_state.student_login_mode == "upload_photo":
+            uploaded_file = st.file_uploader("Upload clear face portrait", type=["jpg", "jpeg", "png"], key="std_upload_login")
+            if uploaded_file:
+                captured_img_np = np.array(Image.open(uploaded_file))
+
+        elif st.session_state.student_login_mode == "select_profile":
+            try:
+                all_students = get_all_students() or []
+            except Exception as e:
+                st.error(f"Unable to load student profiles ({e}).")
+                all_students = []
+
+            if all_students:
+                std_options = {s["name"]: s for s in all_students}
+                selected_name = st.selectbox("Select your registered student name", options=list(std_options.keys()))
+                st.write("")
+                if st.button("Sign In as Selected Student", type="primary", use_container_width=True):
+                    selected_std = std_options[selected_name]
+                    st.session_state.is_logged_in = True
+                    st.session_state.user_role = "student"
+                    st.session_state.student_data = selected_std
+                    st.toast(f"Welcome back, {selected_std['name']}!")
+                    time.sleep(0.4)
+                    st.rerun()
+            else:
+                st.info("No registered students found. Register your profile below.")
+                show_registration = True
+
+        if captured_img_np is not None:
+            with st.spinner("Scanning facial vectors..."):
+                from src.pipelines.face_pipeline import predict_attendance
+
+                detected, _, num_faces = predict_attendance(captured_img_np)
+
+                if num_faces == 0:
+                    st.warning("No face detected. Please face the camera directly with good lighting.")
+                else:
+                    if detected:
+                        student_id = list(detected.keys())[0]
+                        all_students = get_all_students() or []
+                        student = next((s for s in all_students if s["student_id"] == student_id), None)
+
+                        if student:
+                            st.session_state.is_logged_in = True
+                            st.session_state.user_role = "student"
+                            st.session_state.student_data = student
+                            st.toast(f"Welcome back, {student['name']}!")
+                            time.sleep(0.4)
+                            st.rerun()
+                    else:
+                        st.info("Face not recognized in database. Register below to save your profile.")
+                        show_registration = True
+
+        st.divider()
+
+        if show_registration or st.checkbox("Register as a New Student Profile", value=show_registration):
+            reg_header_html = """<div style="margin-top: 8px; margin-bottom: 12px;">
+<div style="display: inline-block; background: #EAF6ED; color: #218739; border: 1px solid #BFE3C7; padding: 2px 8px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">
+Profile Enrollment
+</div>
+<h3 style="font-size: 1.25rem; font-weight: 700; color: #172B4D; margin: 0 0 4px 0;">New Profile Enrollment</h3>
+<p style="color: #667085; font-size: 0.86rem; margin: 0;">Save your face and optional voice profile permanently for automated roll-call.</p>
+</div>"""
+            st.markdown(reg_header_html, unsafe_allow_html=True)
+
+            new_name = st.text_input("Full Name", placeholder="e.g. Alex Morgan", key="student_reg_fullname")
+            reg_photo = st.file_uploader("Upload Face Photo for Biometrics", type=["jpg", "jpeg", "png"], key="reg_photo_uploader")
+            if reg_photo is None and captured_img_np is not None:
+                st.info("Using camera snapshot above for registration.")
+
+            st.markdown(
+                "<p style='font-size: 0.88rem; font-weight: 600; color: #172B4D; margin-top: 10px; margin-bottom: 4px;'>Optional: Voice Profile Enrollment</p>",
+                unsafe_allow_html=True,
+            )
+            audio_data = None
+            try:
+                audio_data = audio_input_or_upload('Record roll-call phrase (e.g. "I am present")', key="student_reg_audio")
+            except Exception:
+                pass
+
+            st.write("")
+            if st.button("Save Profile & Enter Student Portal", type="primary", use_container_width=True, key="student_save_profile_btn"):
+                if not new_name.strip():
+                    st.warning("Please enter your full name.")
+                    return
+
+                target_img_np = None
+                if reg_photo is not None:
+                    target_img_np = np.array(Image.open(reg_photo))
+                elif captured_img_np is not None:
+                    target_img_np = captured_img_np
+
+                if target_img_np is None:
+                    st.warning("Please capture or upload a face photo for registration.")
+                    return
+
+                with st.spinner("Analyzing facial vectors..."):
+                    from src.pipelines.face_pipeline import get_face_embeddings, train_classifier
+
+                    encodings = get_face_embeddings(target_img_np)
+                    if not encodings:
+                        st.error("No distinct face detected. Please ensure clear lighting.")
+                        return
+
+                    face_emb = encodings[0].tolist()
+                    voice_emb = None
+                    if audio_data:
+                        from src.pipelines.voice_pipeline import get_voice_embedding
+
+                        voice_emb = get_voice_embedding(audio_data.read())
+
+                    try:
+                        response_data = create_student(new_name.strip(), face_embedding=face_emb, voice_embedding=voice_emb)
+                        if response_data:
+                            train_classifier()
+                            st.session_state.is_logged_in = True
+                            st.session_state.user_role = "student"
+                            st.session_state.student_data = response_data[0]
+                            st.toast(f"Profile created! Welcome {new_name.strip()}.")
+                            time.sleep(0.4)
+                            st.rerun()
+                    except Exception as e:
+                        st.error(f"Database error: {e}")

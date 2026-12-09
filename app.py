@@ -60,13 +60,12 @@ def main():
             case None:
                 home_screen()
 
-        # Protected auto-enroll dialog: only runs once authenticated with a student profile
+        # Protected auto-enroll dialog: runs once authenticated as a student (via FaceID/profile)
         pending_code = st.session_state.get('pending_join_code')
         if (
             pending_code
-            and auth_user
             and active_role == 'student'
-            and profile
+            and st.session_state.get('is_logged_in')
             and st.session_state.get('student_data')
         ):
             st.session_state.pop('pending_join_code', None)

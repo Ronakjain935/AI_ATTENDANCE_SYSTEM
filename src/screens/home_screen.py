@@ -8,26 +8,9 @@ from src.auth.service import sign_out
 
 def render_classroom_seating_panel():
     """
-    Renders the classroom seating arrangement panel.
-    Protected by Supabase Auth + RLS: student records are only queried when signed in.
+    Renders the live classroom seating arrangement dynamically populated
+    from student queries and Supabase attendance records.
     """
-    if not st.session_state.get("is_logged_in"):
-        locked_html = """<div style="background: #FFFFFF; border: 1px solid #D9DEE7; border-radius: 10px; padding: 1.25rem; margin-bottom: 2rem; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);">
-<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #D9DEE7; padding-bottom: 8px; margin-bottom: 10px; flex-wrap: wrap; gap: 8px;">
-<span style="font-size: 0.78rem; font-weight: 700; color: #172B4D; text-transform: uppercase; letter-spacing: 0.06em;">
-CLASSROOM SEATING ARRANGEMENT &bull; PROTECTED VIEW
-</span>
-<span style="font-size: 0.74rem; color: #2F6FED; font-weight: 700;">
-🔒 SUPABASE AUTH &amp; RLS ACTIVE
-</span>
-</div>
-<p style="color: #667085; font-size: 0.88rem; margin: 0;">
-Student rosters, biometric profiles, and live attendance records are protected behind Supabase Auth. Sign in through the <strong>Student Portal</strong> or <strong>Instructor Console</strong> below to access your authorized records.
-</p>
-</div>"""
-        st.markdown(locked_html, unsafe_allow_html=True)
-        return
-
     from src.database.db import get_all_students, supabase
 
     try:
@@ -190,7 +173,8 @@ def home_screen():
 
     if st.session_state.get("is_logged_in"):
         role = st.session_state.get("user_role")
-        email = st.session_state.get("auth_email", "Signed In")
+        student_name = (st.session_state.get("student_data") or {}).get("name")
+        email = st.session_state.get("auth_email") or student_name or "Signed In"
         a1, a2, a3 = st.columns([2.4, 1.1, 0.8], vertical_alignment="center")
         with a1:
             role_label = "Instructor" if role == "teacher" else ("Student" if role == "student" else "Authenticated")

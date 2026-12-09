@@ -33,11 +33,19 @@ def sync_auth_session(force: bool = False):
 
     auth_user = get_current_user()
     if not auth_user:
-        st.session_state["is_logged_in"] = False
-        st.session_state.pop("user_role", None)
         st.session_state.pop("auth_user_id", None)
         st.session_state.pop("auth_email", None)
         st.session_state.pop("teacher_data", None)
+
+        # Preserve direct FaceID biometric student session when no Supabase Auth JWT is active
+        if st.session_state.get("user_role") == "student" and st.session_state.get("student_data"):
+            st.session_state["is_logged_in"] = True
+            result = (None, "student", st.session_state["student_data"])
+            _RUN_AUTH_CACHE.set(result)
+            return result
+
+        st.session_state["is_logged_in"] = False
+        st.session_state.pop("user_role", None)
         st.session_state.pop("student_data", None)
         result = (None, None, None)
         _RUN_AUTH_CACHE.set(result)
